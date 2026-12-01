@@ -10,11 +10,16 @@
 - Tags: `minecraft:creeper_igniters`, `minecraft:enchantable/durability` (Unbreaking, Mending, and
   Vanishing via inheritance). Membership asserted in the gametest.
 - Shapeless recipe, creative tab placement, lang, item model + texture (seen in screenshots).
+- Candle cakes (vanilla `CandleCakeBlock#useItemOn` passes only `Items.FLINT_AND_STEEL` through by
+  identity, so the copper item ate a slice): `UseBlockCallback` lights them via `ItemStack#useOn`.
+- Sulfur Cube priming (`SulfurCube#mobInteract` checks identity): `UseEntityCallback` mirrors it.
+- TNT: skipped while sneaking (as vanilla); client claims the click so no ghost fire is predicted.
+- Gametest (written, not yet run): candle cake, nether portal, campfire, creeper, Sulfur Cube.
 
 ## Untested in-game (expected to work through `FlintAndSteelItem`/tags, no dedicated assertion)
-- Nether portal lighting, candles/candle cakes, campfires.
-- Creeper ignition by a player (tag only), dispenser priming TNT.
-- Anvil repair with copper ingots, enchanting table offering Unbreaking.
+- Plain candles, dispenser priming TNT.
+- Anvil repair with copper ingots and Unbreaking/Mending books on an anvil. Like vanilla flint and
+  steel, the item is not enchantable at an enchanting table (no enchantment value).
 
 ## Not done
 - Nothing planned beyond the above.

@@ -13,14 +13,21 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.monster.cubemob.SulfurCube;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 
 /**
- * In-game test: real right-clicks with the copper flint and steel light fire and prime TNT,
- * a dispenser lights fire, and the item takes 1 damage per use.
+ * In-game test: real right-clicks with the copper flint and steel light fire, prime TNT, light candle cakes,
+ * nether portals and campfires, ignite creepers and prime Sulfur Cubes; a dispenser lights fire,
+ * and the item takes 1 damage per use.
  */
 public class CopperflintandsteelClientGameTest implements FabricClientGameTest {
 	private static final String ITEM = "copperflintandsteel:copper_flint_and_steel";
@@ -104,6 +111,91 @@ public class CopperflintandsteelClientGameTest implements FabricClientGameTest {
 			boolean dispensed = world.getServer().computeOnServer(s -> s.overworld().getBlockState(new BlockPos(6, 102, 6)).is(Blocks.FIRE));
 			expect(dispensed, "dispenser should light fire");
 			pass("dispenser");
+			world.getServer().runCommand("fill 0 101 0 8 104 8 air");
+			context.waitTicks(3);
+
+			// candle cake: a hungry player lights it (vanilla would eat a slice and drop the candle)
+			world.getServer().runCommand("setblock 3 101 5 candle_cake[lit=false]");
+			world.getServer().runOnServer(server -> player(server).getFoodData().setFoodLevel(5));
+			give(world, ITEM);
+			context.getInput().lookAt(ABOVE);
+			context.waitTicks(3);
+			rightClick(context);
+			BlockState cake = world.getServer().computeOnServer(s -> s.overworld().getBlockState(ABOVE));
+			expect(cake.is(Blocks.CANDLE_CAKE) && cake.getValue(BlockStateProperties.LIT), "candle cake should be lit, was " + cake);
+			int food = world.getServer().computeOnServer(server -> player(server).getFoodData().getFoodLevel());
+			expect(food == 5, "candle cake should not be eaten, food went 5 -> " + food);
+			expectHeld(world, ITEM, 1, "after lighting the candle cake");
+			context.takeScreenshot("candle_cake_lit");
+			pass("candle cake");
+			world.getServer().runCommand("setblock 3 101 5 air");
+
+			// nether portal: obsidian frame (2x3 inside) in the z=6 plane, click the top of the bottom obsidian
+			world.getServer().runCommand("fill 2 100 6 5 104 6 obsidian");
+			world.getServer().runCommand("fill 3 101 6 4 103 6 air");
+			world.getServer().runCommand("tp @p 3.5 101 5.0 0 0");
+			give(world, ITEM);
+			context.waitTicks(5);
+			context.getInput().lookAt(new BlockPos(3, 100, 6));
+			context.waitTicks(3);
+			rightClick(context);
+			boolean portal = world.getServer().computeOnServer(s -> s.overworld().getBlockState(new BlockPos(3, 101, 6)).is(Blocks.NETHER_PORTAL));
+			expect(portal, "nether portal should light in the obsidian frame");
+			context.takeScreenshot("nether_portal");
+			pass("nether portal");
+			world.getServer().runCommand("fill 2 100 6 5 104 6 air");
+			world.getServer().runCommand("fill 2 100 6 5 100 6 stone");
+			world.getServer().runCommand("tp @p 3.5 101 3.5 0 0");
+			context.waitTicks(5);
+
+			// campfire: lit=false -> lit
+			world.getServer().runCommand("setblock 3 101 5 campfire[lit=false]");
+			give(world, ITEM);
+			context.getInput().lookAt(ABOVE);
+			context.waitTicks(3);
+			rightClick(context);
+			boolean campfire = world.getServer().computeOnServer(s -> s.overworld().getBlockState(ABOVE).getValue(BlockStateProperties.LIT));
+			expect(campfire, "campfire should be lit");
+			pass("campfire");
+			world.getServer().runCommand("setblock 3 101 5 air");
+
+			// creeper: right-click ignites it (minecraft:creeper_igniters tag); removed before it explodes
+			world.getServer().runCommand("difficulty easy");
+			world.getServer().runCommand("summon minecraft:creeper 3.5 101 5.5 {NoAI:1b}");
+			give(world, ITEM);
+			context.getInput().lookAt(ABOVE);
+			context.waitTicks(3);
+			rightClick(context);
+			boolean ignited = world.getServer().computeOnServer(s -> s.overworld()
+				.getEntitiesOfClass(Creeper.class, new AABB(ABOVE).inflate(3)).stream().anyMatch(Creeper::isIgnited));
+			// discard, not kill: a dying creeper stays pickable for its 20-tick death animation and would
+			// swallow the next right-click aimed at the same spot
+			world.getServer().runOnServer(s -> s.overworld().getEntitiesOfClass(Creeper.class, new AABB(ABOVE).inflate(3))
+				.forEach(Creeper::discard));
+			expect(ignited, "creeper should be ignited");
+			pass("creeper");
+
+			// Sulfur Cube carrying TNT: right-click primes it (vanilla checks Items.FLINT_AND_STEEL by identity)
+			world.getServer().runCommand("summon minecraft:sulfur_cube 3.5 101 5.5 {NoAI:1b,Age:0}");
+			world.getServer().runOnServer(s -> s.overworld().getEntitiesOfClass(SulfurCube.class, new AABB(ABOVE).inflate(3))
+				.forEach(cube -> cube.setItemSlot(EquipmentSlot.BODY, new ItemStack(Items.TNT))));
+			context.waitTicks(5);
+			boolean explodable = world.getServer().computeOnServer(s -> s.overworld()
+				.getEntitiesOfClass(SulfurCube.class, new AABB(ABOVE).inflate(3)).stream().anyMatch(SulfurCube::canExplode));
+			expect(explodable, "test setup: Sulfur Cube with TNT should be able to explode");
+			give(world, ITEM);
+			context.getInput().lookAt(ABOVE);
+			context.waitTicks(3);
+			rightClick(context);
+			boolean cubePrimed = world.getServer().computeOnServer(s -> s.overworld()
+				.getEntitiesOfClass(SulfurCube.class, new AABB(ABOVE).inflate(3)).stream().anyMatch(SulfurCube::isPrimed));
+			// discard, not kill: a primed cube must not get a chance to explode next to the player
+			world.getServer().runOnServer(s -> s.overworld().getEntitiesOfClass(SulfurCube.class, new AABB(ABOVE).inflate(3))
+				.forEach(SulfurCube::discard));
+			world.getServer().runCommand("difficulty peaceful");
+			expect(cubePrimed, "Sulfur Cube should be primed");
+			expectHeld(world, ITEM, 1, "after priming the Sulfur Cube");
+			pass("sulfur cube");
 
 			world.getServer().runCommand("item replace entity @p hotbar.0 with " + ITEM);
 			world.getServer().runCommand("item replace entity @p hotbar.1 with " + ITEM + "[minecraft:damage=20]");
@@ -118,6 +210,10 @@ public class CopperflintandsteelClientGameTest implements FabricClientGameTest {
 	private static void rightClick(ClientGameTestContext context) {
 		context.getInput().pressKey(options -> options.keyUse);
 		context.waitTicks(5);
+	}
+
+	private static ServerPlayer player(net.minecraft.server.MinecraftServer server) {
+		return server.getPlayerList().getPlayers().getFirst();
 	}
 
 	private static void give(TestSingleplayerContext world, String stack) {

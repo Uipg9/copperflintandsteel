@@ -11,6 +11,10 @@ Fabric mod for Minecraft 26.3 (Java 25, Mojang names). Requires Fabric API only.
 - Creative tab: Tools & Utilities, right after the vanilla flint and steel.
 - Enchantable with Unbreaking and Mending; repair on an anvil with copper ingots.
 
+## Shopkeeper
+
+If Shopkeeper is installed, Copper Flint and Steel (25) appears in the Underground tier. Turn off with `config/copperflintandsteel.json` → `"addToShop": false`.
+
 ## Development
 
 Build and test: `.\gradlew.bat build`. Full check (build, unit tests, in-game client gametest):

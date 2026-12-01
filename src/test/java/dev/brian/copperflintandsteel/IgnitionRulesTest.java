@@ -20,13 +20,37 @@ class IgnitionRulesTest {
 
 	@Test
 	void primesTntOnlyWithCopperFlintAndSteelOnTnt() {
-		assertTrue(IgnitionRules.shouldPrimeTnt(true, true, false));
-		assertFalse(IgnitionRules.shouldPrimeTnt(false, true, false));
-		assertFalse(IgnitionRules.shouldPrimeTnt(true, false, false));
+		assertTrue(IgnitionRules.shouldPrimeTnt(true, true, false, false));
+		assertFalse(IgnitionRules.shouldPrimeTnt(false, true, false, false));
+		assertFalse(IgnitionRules.shouldPrimeTnt(true, false, false, false));
 	}
 
 	@Test
 	void spectatorsCannotPrimeTnt() {
-		assertFalse(IgnitionRules.shouldPrimeTnt(true, true, true));
+		assertFalse(IgnitionRules.shouldPrimeTnt(true, true, true, false));
+	}
+
+	@Test
+	void sneakingSkipsTheBlockLikeVanilla() {
+		// Vanilla skips Block#useItemOn while secondary-using with an item; the item's useOn runs instead.
+		assertFalse(IgnitionRules.shouldPrimeTnt(true, true, false, true));
+		assertFalse(IgnitionRules.shouldLightCandleCake(true, true, false, true));
+	}
+
+	@Test
+	void lightsOnlyUnlitCandleCakesWithCopperFlintAndSteel() {
+		assertTrue(IgnitionRules.shouldLightCandleCake(true, true, false, false));
+		assertFalse(IgnitionRules.shouldLightCandleCake(false, true, false, false));
+		assertFalse(IgnitionRules.shouldLightCandleCake(true, false, false, false));
+		assertFalse(IgnitionRules.shouldLightCandleCake(true, true, true, false));
+	}
+
+	@Test
+	void primesOnlyAdultExplodableSulfurCubes() {
+		assertTrue(IgnitionRules.shouldPrimeSulfurCube(true, false, true, false));
+		assertFalse(IgnitionRules.shouldPrimeSulfurCube(false, false, true, false));
+		assertFalse(IgnitionRules.shouldPrimeSulfurCube(true, true, true, false));
+		assertFalse(IgnitionRules.shouldPrimeSulfurCube(true, false, false, false));
+		assertFalse(IgnitionRules.shouldPrimeSulfurCube(true, false, true, true));
 	}
 }
